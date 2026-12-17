@@ -4,7 +4,7 @@
 import json
 import re
 import shutil
-from datetime import date, timedelta
+from datetime import date
 
 import server as S
 
@@ -23,7 +23,7 @@ def slim(pos):
 
 def main():
     today = date.today()
-    start = (today.replace(day=1) - timedelta(days=335)).replace(day=1)
+    start = S.year_start(today)
     deals = S.load(["sale", "rent"], start, today)
     deals.sort(key=lambda d: d["date"], reverse=True)
 

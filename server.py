@@ -129,8 +129,21 @@ def load(apis, start, end):
     return [d for p in parts for d in p if lo <= d["date"] <= hi]
 
 
+def year_start(end):
+    return (end.replace(day=1) - timedelta(days=335)).replace(day=1)
+
+
+def apts(_):
+    """동별·아파트별 선택 목록: 최근 1년에 거래가 있는 단지"""
+    seen = {d["seq"]: d for d in load(["sale", "rent"], year_start(date.today()), date.today())}
+    return {"items": [{k: d[k] for k in ("seq", "apt", "dong")} for d in seen.values()]}
+
+
 # ---------- TOP10 ----------
 def top(q):
+    def mine(d):  # 읍면 지역은 "조치원읍 신흥리"처럼 오므로 첫 낱말로 묶는다
+        return d["kind"] == kind and (not q.get("dong") or d["dong"].split()[0] == q["dong"])
+
     kind = q.get("kind") if q.get("kind") in ("sale", "jeonse", "wolse") else "sale"
     apis = ["sale" if kind == "sale" else "rent"]
     today = date.today()
@@ -142,15 +155,15 @@ def top(q):
         end = min(end, today)
         if start > end or (end - start).days >= MAX_DAYS:
             raise ApiError("기간은 오늘까지, 최대 1년으로 선택해 주세요.")
-        rows = [d for d in load(apis, start, end) if d["kind"] == kind]
+        rows = [d for d in load(apis, start, end) if mine(d)]
     else:
         days = {"day": 1, "week": 7}.get(q.get("preset"), 30)
         start, end = today - timedelta(days=days - 1), today
         if days == 1:  # 신고가 늦게 올라오므로 거래가 있는 가장 최근 날을 쓴다
-            recent = [d for d in load(apis, today - timedelta(days=40), today) if d["kind"] == kind]
+            recent = [d for d in load(apis, today - timedelta(days=40), today) if mine(d)]
             if recent:
                 start = end = date.fromisoformat(max(d["date"] for d in recent))
-        rows = [d for d in load(apis, start, end) if d["kind"] == kind]
+        rows = [d for d in load(apis, start, end) if mine(d)]
     groups = defaultdict(list)
     for d in rows:
         groups[d["seq"]].append(d)
@@ -360,12 +373,12 @@ def kapt(apt, dong):
 
 def detail(q):
     today = date.today()
-    start = (today.replace(day=1) - timedelta(days=335)).replace(day=1)
+    start = year_start(today)
     end = today
     try:  # 고른 기간이 1년보다 전이면 그 시점 기준 1년을 본다
         if q.get("to") and date.fromisoformat(q["to"]) < start:
             end = date.fromisoformat(q["to"])
-            start = (end.replace(day=1) - timedelta(days=335)).replace(day=1)
+            start = year_start(end)
     except ValueError:
         pass
     deals = [d for d in load(["sale", "rent"], start, end) if d["seq"] == q.get("seq")]
@@ -422,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
             name, ctype = STATIC[url.path]
             return self.reply(200, (ROOT / name).read_bytes(), ctype)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
-        routes = {"/api/top": top, "/api/detail": detail, "/api/office": office}
+        routes = {"/api/top": top, "/api/detail": detail, "/api/office": office, "/api/apts": apts}
         if url.path not in routes:
             return self.reply(404, b"Not found", "text/plain")
         try:

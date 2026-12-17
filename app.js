@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const KIND = {sale: '매매', jeonse: '전세', wolse: '월세'};
-const state = {kind: 'sale', preset: 'month', from: '', to: '', seq: '', moved: false};
+const state = {kind: 'sale', preset: 'month', from: '', to: '', seq: '', moved: false, dong: '', apt: ''};
 let topNo = 0, detailNo = 0, topItems = [], markers = [], poiLayer, map;
 
 // ---------- 공통 ----------
@@ -100,16 +100,16 @@ function move(dir) {
 async function loadTop() {
   const no = ++topNo;
   press('kind', state.kind); press('preset', state.preset);
-  $('topTitle').textContent = `세종시 실거래가 ${KIND[state.kind]} TOP10`;
+  $('topTitle').textContent = `${state.dong || '세종시'} 실거래가 ${KIND[state.kind]} TOP10`;
   $('topMsg').textContent = '실거래가를 불러오는 중입니다.';
-  const q = {kind: state.kind, sort: $('sort').value, preset: state.preset};
+  const q = {kind: state.kind, sort: $('sort').value, preset: state.preset, dong: state.dong};
   if (state.preset === 'custom' || state.moved) Object.assign(q, {from: state.from, to: state.to});
   const r = await api('/api/top', q);
   if (no !== topNo) return;
   topItems = r.items || [];
   if (r.error) {
     $('topMsg').textContent = r.error; $('topSub').textContent = ''; $('top').replaceChildren();
-    drawPins(); return clearDetail();
+    drawPins(); return state.apt ? select(state.apt) : clearDetail();
   }
   Object.assign(state, {from: r.from, to: r.to});
   $('rangeText').textContent = r.from === r.to ? dots(r.from) : `${dots(r.from)} ~ ${dots(r.to)}`;
@@ -122,13 +122,13 @@ async function loadTop() {
   const max = Math.max(...topItems.map(val), 1);
   const amounts = topItems.map(g => wolse ? g.monthly : g.price).sort((a, b) => a - b), mid = amounts[amounts.length >> 1];
   const odd = g => topItems.length >= 5 && (wolse ? g.monthly : g.price) > mid * 3; // 신고 때 잘못 적은 금액일 수 있다
-  $('top').replaceChildren(...topItems.map((g, i) => h('li', {}, h('button', {type: 'button', onclick: () => select(g.seq), 'data-seq': g.seq},
+  $('top').replaceChildren(...topItems.map((g, i) => h('li', {}, h('button', {type: 'button', onclick: () => choose(g.seq), 'data-seq': g.seq},
     h('span', {className: 'rank'}, String(i + 1)),
     h('span', {className: 'nm'}, g.apt, h('small', {}, `${g.dong}, ${g.area.toFixed(0)}㎡, ${g.floor}층, ${dots(g.date)}`), odd(g) && h('small', {className: 'odd'}, '⚠ 다른 거래와 차이가 큰 신고 금액, 확인 필요')),
     h('span', {className: 'vl'}, money(state.kind, g.price, g.monthly), h('small', {}, `${wolse ? '보증금 / 월세, ' : ''}거래 ${g.count}건`)),
     h('span', {className: 'track'}, h('span', {className: 'bar', style: `width:${val(g) / max * 100}%`}))))));
   drawPins();
-  topItems.length ? select(topItems[0].seq) : clearDetail();
+  state.apt || topItems.length ? select(state.apt || topItems[0].seq) : clearDetail();
 }
 
 // ---------- 지도 ----------
@@ -146,7 +146,7 @@ function drawPins() {
   topItems.forEach((g, i) => {
     if (!g.pos) return;
     const icon = L.divIcon({className: 'pin', html: String(i + 1), iconSize: [28, 28]});
-    const m = L.marker([g.pos.lat, g.pos.lon], {title: g.apt, icon}).addTo(map).on('click', () => select(g.seq));
+    const m = L.marker([g.pos.lat, g.pos.lon], {title: g.apt, icon}).addTo(map).on('click', () => choose(g.seq));
     m.seq = g.seq; markers.push(m);
   });
 }
@@ -170,6 +170,7 @@ function showPlace(p) {
 }
 
 // ---------- 선택한 아파트 ----------
+function choose(seq) { state.apt = ''; $('apt').value = ''; select(seq); } // TOP10이나 지도에서 고르면 아파트별 선택은 푼다
 function clearDetail() { detailNo++; state.seq = ''; $('detail').replaceChildren(); focusPin(); }
 async function select(seq) {
   const no = ++detailNo;
@@ -182,6 +183,13 @@ async function select(seq) {
   if (r.error) return $('detail').replaceChildren(h('section', {className: 'card'}, r.error));
   $('detail').replaceChildren(aptCard(r), infraCard(r), marketCard(r));
   if (!map) return;
+  if (!topItems.some(g => g.seq === seq)) { // 순위 밖의 아파트도 지도에 표시한다
+    $('mapNote').textContent = r.pos ? `${r.apt.apt}. 보라색 점은 종류별로 가장 가까운 생활시설입니다.` : `${r.apt.apt}의 위치를 찾지 못했습니다.`;
+    if (r.pos) {
+      map.setView([r.pos.lat, r.pos.lon], 16, {animate: false});
+      L.marker([r.pos.lat, r.pos.lon], {title: r.apt.apt, zIndexOffset: 1000, icon: L.divIcon({className: 'pin on', html: '●', iconSize: [38, 38]})}).addTo(poiLayer);
+    }
+  }
   for (const c of r.infra) {
     const p = c.items[0];
     if (p && p.m < 2000) L.circleMarker([p.lat, p.lon], {radius: 6, color: '#fff', weight: 2, fillColor: '#6a4ce2', fillOpacity: 1})
@@ -310,7 +318,7 @@ function marketCard(r) {
     body.replaceChildren(
       h('div', {className: 'keys'}, d.keys.map(([k, v]) => h('div', {}, k, h('b', {}, v.toLocaleString())))),
       h('div', {className: 'two'}, h('div', {}, h('h3', {}, '업종별 점포 수'), bars(d.groups)), h('div', {}, h('h3', {}, '많이 있는 세부 업종 TOP10'), bars(d.details))),
-      h('div', {className: 'filter'}, h('h3', {style: 'margin:0'}, '점포 목록'), type, find, note), out);
+      h('div', {className: 'filter stores'}, h('h3', {style: 'margin:0'}, '점포 목록'), type, find, note), h('div', {className: 'stores'}, out));
     list();
   }
   draw(500);
@@ -358,6 +366,48 @@ async function sketch() {
     svg('path', {d: `M16 ${H - 16}h${100 * scale}`, stroke: '#333', 'stroke-width': 3}), svg('text', {x: 16, y: H - 22, 'font-size': 11, fill: '#333'}, '100m'));
 }
 
+// ---------- 동별, 아파트별 선택 ----------
+let aptList = [];
+function fillApts() {
+  const groups = new Map(), ko = (a, b) => a.localeCompare(b, 'ko', {numeric: true});
+  for (const a of aptList) {
+    const dong = a.dong.split(' ')[0];
+    if (!state.dong || state.dong === dong) groups.set(dong, [...(groups.get(dong) || []), a]);
+  }
+  $('apt').replaceChildren(h('option', {value: ''}, '아파트 선택'), ...[...groups].sort((x, y) => ko(x[0], y[0])).map(([dong, list]) =>
+    h('optgroup', {label: dong}, list.sort((x, y) => ko(x.apt, y.apt)).map(a => h('option', {value: a.seq}, a.apt)))));
+  $('apt').value = state.apt;
+}
+async function loadApts() {
+  aptList = (await api('/api/apts', {})).items || [];
+  const count = {};
+  aptList.forEach(a => { const d = a.dong.split(' ')[0]; count[d] = (count[d] || 0) + 1; });
+  $('dong').append(...Object.keys(count).sort((a, b) => a.localeCompare(b, 'ko')).map(d => h('option', {value: d}, `${d} (${count[d]}개 단지)`)));
+  fillApts();
+}
+$('dong').onchange = () => { Object.assign(state, {dong: $('dong').value, apt: ''}); fillApts(); loadTop(); };
+$('apt').onchange = () => {
+  state.apt = $('apt').value;
+  if (state.apt || topItems.length) select(state.apt || topItems[0].seq); else clearDetail();
+};
+
+// ---------- 인쇄와 PDF ----------
+async function printPage(hint) {
+  const title = document.title, name = document.querySelector('#detail h2')?.textContent || '';
+  $('printHint').textContent = hint;
+  document.body.classList.add('printing'); // 종이 너비로 다시 배치한 뒤 지도를 맞춘다
+  document.title = ['세종시아파트TOP10', state.dong, name, state.to].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '');
+  const pin = topItems.find(g => g.seq === state.seq)?.pos, center = map?.getCenter();
+  map?.invalidateSize({animate: false});
+  if (map) map.setView(pin ? [pin.lat, pin.lon] : center, map.getZoom(), {animate: false});
+  await new Promise(r => setTimeout(r, 1500));
+  window.print();
+  document.body.classList.remove('printing');
+  document.title = title;
+}
+$('print').onclick = () => printPage('');
+$('pdf').onclick = () => printPage("인쇄 창의 '대상(프린터)'에서 'PDF로 저장'을 고르고 저장을 누르세요.");
+
 // ---------- 시작 ----------
 document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { state.kind = b.dataset.kind; loadTop(); });
 document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
@@ -373,4 +423,4 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') openCalendar
 document.addEventListener('click', e => {
   if (!$('calendar').hidden && e.target.isConnected && !e.target.closest('#calendar,[data-preset=custom]')) openCalendar(false);
 });
-initMap(); loadTop(); sketch();
+initMap(); loadTop(); loadApts(); sketch();
