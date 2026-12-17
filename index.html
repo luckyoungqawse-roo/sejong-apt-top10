@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세종시 아파트 TOP10</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>세종시 아파트 TOP10</h1><p class="sub">국토교통부 실거래가로 보는 매매·전세·월세 순위</p></div>
+  <div class="ad" aria-label="광고">
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <rect width="48" height="48" rx="12" fill="#0f4a96"/>
+      <path d="M8 25 24 11l16 14" fill="none" stroke="#f2a600" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M13 27v11h7V29h8v9h7V27L24 17z" fill="#fff"/>
+    </svg>
+    <span><small>광고</small><br><b>홍길동부동산</b><br>000-XXXX-XXXX</span>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="tabs big" role="group" aria-label="거래 종류"><button data-kind="sale">매매</button><button data-kind="jeonse">전세</button><button data-kind="wolse">월세</button></div>
+  <div class="tabs" role="group" aria-label="조회 단위"><button data-preset="day">일간</button><button data-preset="week">주간</button><button data-preset="month">월간</button><button data-preset="custom" aria-haspopup="dialog" aria-expanded="false">기간</button></div>
+  <div class="range"><button id="prev" aria-label="이전 기간">‹</button><b id="rangeText"></b><button id="next" aria-label="다음 기간">›</button></div>
+  <label class="sub">순위 <select id="sort"><option value="price">금액 높은 순</option><option value="count">거래 많은 순</option></select></label>
+  <div id="calendar" role="dialog" aria-label="기간 선택" hidden></div>
+</div>
+
+<div class="split">
+  <section class="card"><div class="head"><div><h2 id="topTitle"></h2><p class="sub" id="topSub"></p></div></div><div id="topMsg" role="status"></div><ol id="top"></ol></section>
+  <section class="card mapcard"><div id="map"></div><p class="sub" id="mapNote"></p></section>
+</div>
+
+<div id="detail"></div>
+
+<footer class="card">
+  <div class="office">
+    <div class="photos"><img src="assets/agent.jpg" alt="사무소 소개 인물 사진"><img src="assets/office.jpg" alt="세계로공인중개사사무소 외관"></div>
+    <h2>세계로공인중개사사무소</h2>
+    <dl><dt>대표</dt><dd>이영자</dd><dt>등록번호</dt><dd>36110-2015-00479</dd><dt>전화번호</dt><dd><a href="tel:010-7428-7100">010-7428-7100</a></dd><dt>주소</dt><dd>세종시 금남면 용포로 38</dd></dl>
+    <a class="btn" href="tel:010-7428-7100">전화 상담하기</a>
+  </div>
+  <figure><svg id="sketch" viewBox="0 0 460 360" role="img" aria-label="세계로공인중개사사무소 약도"></svg>
+    <figcaption class="sub">약도. 도로 자료 © OpenStreetMap 기여자. <a id="kakao" target="_blank" rel="noopener">카카오맵에서 길찾기</a></figcaption></figure>
+</footer>
+<p class="sub">자료: 국토교통부 실거래가, 소상공인시장진흥공단 상가정보, OpenStreetMap. 해제 신고된 거래는 제외했습니다. 최근 거래는 신고 기한 때문에 늦게 반영될 수 있습니다.</p>
+</div>
+<div id="tip" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// index.html을 직접 더블클릭해 열었을 때: 서버가 켜져 있으면 그 주소로 옮기고, 아니면 여는 방법을 알려준다
+if (location.protocol === 'file:') {
+  const go = () => fetch('http://localhost:8765/', {mode: 'no-cors'}).then(() => location.replace('http://localhost:8765/'));
+  document.querySelector('.wrap').innerHTML = '<section class="card" style="margin-top:40px"><h1>세종시 아파트 TOP10</h1><p style="font-size:18px;margin-top:16px">이 폴더의 <b>대시보드 실행.bat</b>을 더블클릭해 주세요.</p><p>실거래가를 받아오는 서버가 켜지면 이 화면이 대시보드로 바뀝니다. 바뀌지 않으면 <a href="http://localhost:8765/">여기를 눌러 여세요</a>.</p></section>';
+  const wait = () => go().catch(() => setTimeout(wait, 1500));
+  wait();
+} else {
+  document.body.append(Object.assign(document.createElement('script'), {src: 'app.js'}));
+}
+</script>
+</body>
+</html>
