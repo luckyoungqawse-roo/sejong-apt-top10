@@ -19,7 +19,7 @@ window.STATIC = (() => {
 
   async function top(q) {
     const [all, apts] = await Promise.all([deals(), load('apts')]), first = apts.from;
-    const mine = all.filter(d => d.kind === q.kind);
+    const mine = all.filter(d => d.kind === q.kind && (!q.dong || apts.items[d.i].apt.dong.split(' ')[0] === q.dong));
     let from = q.from, to = q.to;
     if (!from || !to) {
       to = today; from = add(to, {day: 0, week: -6}[q.preset] ?? -29);
@@ -86,7 +86,8 @@ window.STATIC = (() => {
 
   async function api(path, q) {
     try {
-      return await (path === '/api/top' ? top(q) : path === '/api/detail' ? detail(q) : load('office'));
+      return await (path === '/api/top' ? top(q) : path === '/api/detail' ? detail(q)
+        : path === '/api/apts' ? load('apts').then(a => ({items: a.items.map(x => x.apt)})) : load('office'));
     } catch { return {error: '자료를 불러오지 못했습니다. 페이지를 새로고침해 주세요.'}; }
   }
 

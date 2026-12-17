@@ -24,6 +24,12 @@
 </header>
 
 <div class="toolbar">
+  <div class="pick">
+    <label>동별 <select id="dong"><option value="">세종시 전체</option></select></label>
+    <label>아파트별 <select id="apt"><option value="">아파트 선택</option></select></label>
+    <button id="print">인쇄</button><button id="pdf">PDF 저장</button>
+    <span class="sub" id="printHint" role="status"></span>
+  </div>
   <div class="tabs big" role="group" aria-label="거래 종류"><button data-kind="sale">매매</button><button data-kind="jeonse">전세</button><button data-kind="wolse">월세</button></div>
   <div class="tabs" role="group" aria-label="조회 단위"><button data-preset="day">일간</button><button data-preset="week">주간</button><button data-preset="month">월간</button><button data-preset="custom" aria-haspopup="dialog" aria-expanded="false">기간</button></div>
   <div class="range"><button id="prev" aria-label="이전 기간">‹</button><b id="rangeText"></b><button id="next" aria-label="다음 기간">›</button></div>
